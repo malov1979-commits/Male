@@ -1,0 +1,42 @@
+name: MOEX weekly prices
+
+# 05:00 UTC = 08:00 МСК, понедельник. Отчёт в Apps Script приходит в 09:00.
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install --quiet requests
+
+      - name: Fetch MOEX prices
+        run: python moex_collector.py --out prices.json
+
+      - name: Commit prices.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add prices.json
+          if git diff --staged --quiet; then
+            echo "Цены не изменились — коммит не нужен"
+          else
+            git commit -m "prices: $(date -u +%Y-%m-%d)"
+            git push
+          fi
